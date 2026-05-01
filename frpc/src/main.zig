@@ -1,7 +1,8 @@
 const std = @import("std");
-const config  = @import("config.zig");
-const log_mod = @import("log.zig");
-const proto   = @import("protocol.zig");
+const config    = @import("config.zig");
+const log_mod   = @import("log.zig");
+const proto     = @import("protocol.zig");
+const transport = @import("transport.zig");
 
 pub fn main() void {
     std.debug.print("frpc stub\n", .{});
@@ -12,4 +13,5 @@ test {
     _ = config;
     _ = log_mod;
     _ = proto;
+    _ = transport;
 }
