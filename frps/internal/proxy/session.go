@@ -32,7 +32,7 @@ func NewControlSession(conn net.Conn, a auth.Authenticator, cfg *config.ServerCo
 	return &ControlSession{conn: conn, auth: a, cfg: cfg, pending: pending}
 }
 
-func (cs *ControlSession) Run() {
+func (cs *ControlSession) Run(ctx context.Context) {
 	defer cs.conn.Close()
 
 	// Auth phase
@@ -65,7 +65,7 @@ func (cs *ControlSession) Run() {
 	log.Info("frpc authenticated", "remote", cs.conn.RemoteAddr())
 
 	// Start user listeners for each tunnel
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	for _, t := range cs.cfg.Tunnels {
 		go cs.runUserListener(ctx, t)
@@ -79,9 +79,10 @@ func (cs *ControlSession) Run() {
 			log.Debug("control read error", "err", err)
 			return
 		}
+		// Renew the deadline on every successful read, not just heartbeats.
+		cs.conn.SetDeadline(time.Now().Add(heartbeatTimeout))
 		switch msg.(type) {
 		case protocol.HeartbeatMsg:
-			cs.conn.SetDeadline(time.Now().Add(heartbeatTimeout))
 			b, _ := protocol.Encode(protocol.HeartbeatRespMsg{})
 			if _, err := cs.conn.Write(b); err != nil {
 				return
@@ -126,7 +127,7 @@ func (cs *ControlSession) handleUserConn(userConn net.Conn, t config.TunnelConfi
 	}
 	if _, err := cs.conn.Write(b); err != nil {
 		userConn.Close()
-		cs.pending.Deliver(id, nil)
+		cs.pending.Delete(id)
 		return
 	}
 

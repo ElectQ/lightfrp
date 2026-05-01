@@ -51,13 +51,14 @@ func NewServer(cfg *config.ServerConfig, a auth.Authenticator, ctrlLn transport.
 
 func (s *Server) Run(ctx context.Context) error {
 	go s.runDataListener()
+	defer s.dataLn.Close()
 	for {
 		conn, err := s.ctrlLn.Accept(ctx)
 		if err != nil {
 			return fmt.Errorf("control accept: %w", err)
 		}
 		sess := NewControlSession(conn, s.auth, s.cfg, &s.pending)
-		go sess.Run()
+		go sess.Run(ctx)
 	}
 }
 

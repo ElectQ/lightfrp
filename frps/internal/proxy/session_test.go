@@ -1,6 +1,7 @@
 package proxy_test
 
 import (
+	"context"
 	"net"
 	"testing"
 	"time"
@@ -40,7 +41,7 @@ func TestSessionAuthSuccess(t *testing.T) {
 	a := auth.NewTokenAuth("secret")
 	pending := &proxy.PendingMap{}
 	sess := proxy.NewControlSession(serverConn, a, cfg, pending)
-	go sess.Run()
+	go sess.Run(context.Background())
 
 	resp := handshake(t, clientConn, "secret")
 	if !resp.OK {
@@ -59,7 +60,7 @@ func TestSessionAuthFailure(t *testing.T) {
 	a := auth.NewTokenAuth("secret")
 	pending := &proxy.PendingMap{}
 	sess := proxy.NewControlSession(serverConn, a, cfg, pending)
-	go sess.Run()
+	go sess.Run(context.Background())
 
 	resp := handshake(t, clientConn, "wrong")
 	if resp.OK {
@@ -82,7 +83,7 @@ func TestSessionHeartbeat(t *testing.T) {
 	a := auth.NewTokenAuth("secret")
 	pending := &proxy.PendingMap{}
 	sess := proxy.NewControlSession(serverConn, a, cfg, pending)
-	go sess.Run()
+	go sess.Run(context.Background())
 
 	handshake(t, clientConn, "secret")
 
