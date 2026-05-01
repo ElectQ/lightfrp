@@ -32,6 +32,10 @@ func (p *PendingMap) Deliver(id uint32, conn net.Conn) bool {
 	return true
 }
 
+func (p *PendingMap) Delete(id uint32) {
+	p.m.Delete(id)
+}
+
 // Server manages control and data listeners.
 type Server struct {
 	cfg     *config.ServerConfig

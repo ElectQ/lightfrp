@@ -140,6 +140,7 @@ func (cs *ControlSession) handleUserConn(userConn net.Conn, t config.TunnelConfi
 		transport.Bridge(userConn, dataConn)
 	case <-time.After(dataConnTimeout):
 		log.Warn("timeout waiting for frpc data connection", "id", id)
+		cs.pending.Delete(id)
 		userConn.Close()
 	}
 }
