@@ -1,4 +1,5 @@
 const std = @import("std");
+const config  = @import("config.zig");
 const log_mod = @import("log.zig");
 
 pub fn main() void {
@@ -7,5 +8,6 @@ pub fn main() void {
 
 test {
     std.testing.refAllDecls(@This());
+    _ = config;
     _ = log_mod;
 }
