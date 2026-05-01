@@ -13,7 +13,7 @@ const BridgeArgs = struct {
 
 fn copyLoop(args: *BridgeArgs) void {
     var buf: [COPY_BUF_SIZE]u8 = undefined;
-    defer args.done.fetchAdd(1, .release);
+    defer _ = args.done.fetchAdd(1, .release);
     while (!args.cancel.load(.acquire)) {
         const n = args.src.read(&buf) catch break;
         if (n == 0) break;
