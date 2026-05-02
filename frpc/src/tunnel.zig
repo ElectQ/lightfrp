@@ -19,8 +19,9 @@ fn copyLoop(args: *BridgeArgs) void {
         if (n == 0) break;
         args.dst.writeAll(buf[0..n]) catch break;
     }
-    args.src.close();
-    args.dst.close();
+    // Half-close the destination write side so the peer gets EOF in that direction
+    // while the sibling thread can still drain data coming back the other way.
+    args.dst.closeWrite();
 }
 
 pub const TunnelArgs = struct {
@@ -73,6 +74,9 @@ pub fn handle(args: TunnelArgs) void {
     const t2 = std.Thread.spawn(.{}, copyLoop, .{rev}) catch { remote.close(); local.close(); t1.join(); return; };
     t1.join();
     t2.join();
+    // Both half-closes have been sent; now fully close both connections.
+    remote.close();
+    local.close();
     alloc.destroy(fwd);
     alloc.destroy(rev);
     log.debug("tunnel {d}: bridge finished", .{args.tunnel_id});

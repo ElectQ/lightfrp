@@ -21,6 +21,12 @@ pub const Conn = struct {
         self.stream.close();
     }
 
+    /// Shut down the write half of the connection so the peer receives EOF
+    /// without fully closing the socket (the read half stays open).
+    pub fn closeWrite(self: *Conn) void {
+        std.posix.shutdown(self.stream.handle, .send) catch {};
+    }
+
     pub fn reader(self: *Conn) std.net.Stream.Reader {
         return self.stream.reader();
     }

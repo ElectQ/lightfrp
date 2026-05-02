@@ -1,0 +1,8 @@
+server_addr = "127.0.0.1:17000"
+token       = "testtoken"
+log_level   = "debug"
+
+[[tunnel]]
+name        = "echo"
+local_addr  = "127.0.0.1:19999"
+remote_port = 17002

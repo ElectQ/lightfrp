@@ -1,0 +1,8 @@
+bind_addr = "0.0.0.0:17000"
+data_port = 17001
+token     = "testtoken"
+log_level = "debug"
+
+[[tunnel]]
+name        = "echo"
+remote_port = 17002
