@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"time"
 
 	"lightfrp/frps/internal/auth"
 	"lightfrp/frps/internal/config"
@@ -73,11 +74,13 @@ func (s *Server) runDataListener() {
 }
 
 func (s *Server) handleDataConn(conn net.Conn) {
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
 	var buf [4]byte
 	if _, err := io.ReadFull(conn, buf[:]); err != nil {
 		conn.Close()
 		return
 	}
+	conn.SetDeadline(time.Time{})
 	id := binary.BigEndian.Uint32(buf[:])
 	if !s.pending.Deliver(id, conn) {
 		log.Warn("data conn arrived for unknown tunnel_id", "id", id)

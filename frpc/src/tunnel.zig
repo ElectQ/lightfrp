@@ -70,8 +70,16 @@ pub fn handle(args: TunnelArgs) void {
     fwd.* = .{ .src = remote, .dst = local,  .cancel = args.cancel, .done = &done };
     rev.* = .{ .src = local,  .dst = remote, .cancel = args.cancel, .done = &done };
 
-    const t1 = std.Thread.spawn(.{}, copyLoop, .{fwd}) catch { remote.close(); local.close(); return; };
-    const t2 = std.Thread.spawn(.{}, copyLoop, .{rev}) catch { remote.close(); local.close(); t1.join(); return; };
+    const t1 = std.Thread.spawn(.{}, copyLoop, .{fwd}) catch {
+        remote.close(); local.close();
+        alloc.destroy(fwd); alloc.destroy(rev);
+        return;
+    };
+    const t2 = std.Thread.spawn(.{}, copyLoop, .{rev}) catch {
+        remote.close(); local.close();
+        t1.join(); alloc.destroy(fwd); alloc.destroy(rev);
+        return;
+    };
     t1.join();
     t2.join();
     // Both half-closes have been sent; now fully close both connections.

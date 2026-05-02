@@ -7,6 +7,7 @@ const log    = @import("log.zig");
 const config = @import("config.zig");
 
 const HEARTBEAT_INTERVAL_NS: u64 = 30 * std.time.ns_per_s;
+const HEARTBEAT_TICK_NS:     u64 = 250 * std.time.ns_per_ms;
 
 const HeartbeatArgs = struct {
     conn:   *transport.Conn,
@@ -17,8 +18,12 @@ const HeartbeatArgs = struct {
 
 fn heartbeatThread(args: *HeartbeatArgs) void {
     const alloc = args.alloc;
+    var elapsed: u64 = 0;
     while (!args.cancel.load(.acquire)) {
-        std.time.sleep(HEARTBEAT_INTERVAL_NS);
+        std.time.sleep(HEARTBEAT_TICK_NS);
+        elapsed += HEARTBEAT_TICK_NS;
+        if (elapsed < HEARTBEAT_INTERVAL_NS) continue;
+        elapsed = 0;
         if (args.cancel.load(.acquire)) break;
         const encoded = proto.encode(alloc, .{ .heartbeat = .{} }) catch break;
         defer alloc.free(encoded);
@@ -101,20 +106,28 @@ fn runSession(
 
 /// Entry point: connect with exponential backoff. Blocks until process exit.
 pub fn connectWithRetry(alloc: std.mem.Allocator, cfg: *const config.ClientConfig) void {
-    var g_cancel = std.atomic.Value(bool).init(false);
     var delay_s: u32 = cfg.reconnect.base_delay_s;
 
     while (true) {
-        g_cancel.store(false, .release);
+        // Allocate a fresh cancel flag per session so tunnel threads from a prior
+        // session never see their cancel pointer reset to false by the next session.
+        // The flag is intentionally not freed: tunnel threads may still be checking
+        // it after this session ends, and reconnects are rare enough that the leak
+        // is negligible for process-lifetime operation.
+        const session_cancel = alloc.create(std.atomic.Value(bool)) catch {
+            log.err("OOM allocating session cancel", .{});
+            std.process.exit(1);
+        };
+        session_cancel.* = std.atomic.Value(bool).init(false);
 
-        runSession(alloc, cfg, &g_cancel) catch |e| {
+        runSession(alloc, cfg, session_cancel) catch |e| {
             if (e == error.AuthRejected) {
                 log.err("invalid token, exiting", .{});
                 std.process.exit(1);
             }
         };
 
-        g_cancel.store(true, .release);
+        session_cancel.store(true, .release);
 
         log.warn("disconnected, retrying in {d}s", .{delay_s});
         std.time.sleep(@as(u64, delay_s) * std.time.ns_per_s);
