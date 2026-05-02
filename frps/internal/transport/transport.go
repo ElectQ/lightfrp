@@ -18,29 +18,35 @@ type Dialer interface {
 }
 
 // Bridge copies data between a and b in both directions.
-// Returns when both directions have finished (or either connection errors).
-// When one direction reaches EOF we close only that half of the connection so
-// the peer can still drain any in-flight data before the whole bridge tears down.
+// Returns when both directions have finished.
+// When one direction reaches EOF, it half-closes the output connection so the
+// peer can drain in-flight data before the whole bridge tears down.
 func Bridge(a, b net.Conn) {
 	defer a.Close()
 	defer b.Close()
 	done := make(chan struct{}, 2)
 	go func() {
 		io.Copy(a, b)
-		// Signal the remote end that we are done writing in this direction.
-		if tc, ok := a.(*net.TCPConn); ok {
-			tc.CloseWrite()
-		}
+		halfClose(a) // signal a's peer that writing is done
 		done <- struct{}{}
 	}()
 	go func() {
 		io.Copy(b, a)
-		if tc, ok := b.(*net.TCPConn); ok {
-			tc.CloseWrite()
-		}
+		halfClose(b) // signal b's peer that writing is done
 		done <- struct{}{}
 	}()
-	// Wait for both directions to finish.
 	<-done
 	<-done
+}
+
+// halfClose signals EOF on the write side of c without closing the read side.
+// For TCP connections this sends a FIN; for other connection types (e.g. net.Pipe
+// used in tests) it falls back to a full close, which unblocks any pending reads.
+func halfClose(c net.Conn) {
+	type writeCloser interface{ CloseWrite() error }
+	if wc, ok := c.(writeCloser); ok {
+		wc.CloseWrite()
+	} else {
+		c.Close()
+	}
 }
