@@ -1,1 +1,19 @@
 .worktrees/
+
+# macOS system files
+.DS_Store
+**/.DS_Store
+
+# Zig build output
+.zig-cache/
+zig-out/
+
+# Test scripts
+e2e_test.sh
+
+# Logs and temp files
+*.log
+*.tmp
+
+# Documentation directory
+docs/
